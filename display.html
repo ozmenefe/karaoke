@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🎤 Karaoke Night</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --yellow: #f9e94e;
+    --bg: #0d0d0d;
+    --surface: #1a1a1a;
+    --border: #2a2a2a;
+    --text: #f0f0f0;
+    --muted: #888;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* TOP BAR */
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 2rem; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .logo { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 4px; color: var(--yellow); line-height: 1; }
+  .now-info { text-align: center; flex: 1; padding: 0 1rem; }
+  .now-label { font-size: 9px; letter-spacing: 3px; text-transform: uppercase; color: var(--yellow); margin-bottom: 2px; font-weight: 500; }
+  .now-song-title { font-family: 'Bebas Neue', sans-serif; font-size: 30px; letter-spacing: 2px; color: #fff; line-height: 1; }
+  .now-singer-name { font-size: 13px; color: var(--muted); margin-top: 1px; }
+  .now-singer-name span { color: var(--yellow); font-weight: 500; }
+
+  /* VIDEO */
+  .video-wrap { flex: 1; position: relative; min-height: 0; background: #000; }
+  .video-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
+
+  .idle-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; }
+  .idle-icon { font-size: 72px; filter: grayscale(1) opacity(0.15); line-height: 1; }
+  .idle-title { font-family: 'Bebas Neue', sans-serif; font-size: 52px; letter-spacing: 6px; color: #1e1e1e; }
+  .idle-sub { font-size: 14px; color: #2a2a2a; }
+
+  /* BOTTOM QUEUE TICKER */
+  .bottom-bar { flex-shrink: 0; background: #111; border-top: 1px solid var(--border); padding: 0.65rem 2rem; display: flex; align-items: center; gap: 1.5rem; min-height: 58px; }
+  .ticker-label { font-size: 9px; letter-spacing: 3px; text-transform: uppercase; color: var(--yellow); font-weight: 500; flex-shrink: 0; }
+  .ticker-items { display: flex; gap: 0; overflow: hidden; flex: 1; }
+  .ticker-item { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding-right: 2rem; }
+  .ticker-num { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--yellow); line-height: 1; min-width: 16px; }
+  .ticker-song { font-size: 13px; font-weight: 500; color: var(--text); }
+  .ticker-singer { font-size: 11px; color: #555; }
+  .ticker-divider { width: 1px; height: 28px; background: var(--border); margin-right: 2rem; flex-shrink: 0; }
+  .no-queue { font-size: 13px; color: #2a2a2a; font-style: italic; }
+
+  @keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+  .dot1 { animation: pulse 1.4s ease-in-out infinite; }
+  .dot2 { animation: pulse 1.4s ease-in-out 0.2s infinite; }
+  .dot3 { animation: pulse 1.4s ease-in-out 0.4s infinite; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">🎤 Karaoke</div>
+  <div class="now-info">
+    <div class="now-label" id="now-label">Warming Up</div>
+    <div class="now-song-title" id="now-song">Get Ready<span class="dot1">.</span><span class="dot2">.</span><span class="dot3">.</span></div>
+    <div class="now-singer-name" id="now-singer">&nbsp;</div>
+  </div>
+  <div style="min-width:80px;"></div>
+</div>
+
+<div class="video-wrap">
+  <div class="idle-screen" id="idle-screen">
+    <div class="idle-icon">🎙️</div>
+    <div class="idle-title">Karaoke Night</div>
+    <div class="idle-sub">Grab a drink — songs are coming!</div>
+  </div>
+  <iframe id="yt-iframe" src="" allow="autoplay; encrypted-media" allowfullscreen style="display:none;"></iframe>
+</div>
+
+<div class="bottom-bar">
+  <div class="ticker-label">Up Next</div>
+  <div class="ticker-items" id="ticker-items">
+    <div class="no-queue">Nothing queued yet</div>
+  </div>
+</div>
+
+<script>
+  const QUEUE_KEY = 'karaoke-queue-v3';
+  const NOW_KEY   = 'karaoke-now-v3';
+  const PING_KEY  = 'karaoke-ping-v3';
+  const HB_KEY    = 'karaoke-display-hb';
+
+  let lastPing = null;
+  let lastNowId = null;
+
+  // Heartbeat so controller can detect this screen
+  localStorage.setItem(HB_KEY, Date.now().toString());
+  setInterval(() => localStorage.setItem(HB_KEY, Date.now().toString()), 2000);
+
+  function getState() {
+    let queue = [], now = null;
+    try { queue = JSON.parse(localStorage.getItem(QUEUE_KEY)) || []; } catch(e) {}
+    try { now = JSON.parse(localStorage.getItem(NOW_KEY)); } catch(e) {}
+    return { queue, now };
+  }
+
+  function renderNowPlaying(now) {
+    const label  = document.getElementById('now-label');
+    const song   = document.getElementById('now-song');
+    const singer = document.getElementById('now-singer');
+    const idle   = document.getElementById('idle-screen');
+    const iframe = document.getElementById('yt-iframe');
+
+    if (!now) {
+      label.textContent = 'Warming Up';
+      song.innerHTML = 'Get Ready<span class="dot1">.</span><span class="dot2">.</span><span class="dot3">.</span>';
+      singer.innerHTML = '&nbsp;';
+      idle.style.display = 'flex';
+      iframe.style.display = 'none';
+      iframe.src = '';
+      lastNowId = null;
+      return;
+    }
+
+    if (now.id !== lastNowId) {
+      lastNowId = now.id;
+      label.textContent = 'Now Playing';
+      song.textContent = now.song;
+      singer.innerHTML = 'Sung by <span>' + now.singer + '</span>';
+      idle.style.display = 'none';
+      iframe.style.display = 'block';
+      // Use clean embed URL with video ID — avoids Error 153
+      iframe.src = 'https://www.youtube.com/embed/' + now.videoId + '?autoplay=1&rel=0&modestbranding=1';
+    }
+  }
+
+  function renderTicker(queue) {
+    const el = document.getElementById('ticker-items');
+    if (!queue || queue.length === 0) {
+      el.innerHTML = '<div class="no-queue">Nothing queued yet</div>';
+      return;
+    }
+    el.innerHTML = queue.slice(0, 5).map((item, i) => `
+      <div class="ticker-item">
+        <div class="ticker-num">${i + 1}</div>
+        <div>
+          <div class="ticker-song">${item.song}</div>
+          <div class="ticker-singer">${item.singer}</div>
+        </div>
+      </div>
+      ${i < Math.min(queue.length - 1, 4) ? '<div class="ticker-divider"></div>' : ''}
+    `).join('');
+  }
+
+  function sync() {
+    const ping = localStorage.getItem(PING_KEY);
+    if (ping !== lastPing) {
+      lastPing = ping;
+      const { queue, now } = getState();
+      renderNowPlaying(now);
+      renderTicker(queue);
+    }
+  }
+
+  // Initial load
+  const { queue, now } = getState();
+  renderNowPlaying(now);
+  renderTicker(queue);
+
+  setInterval(sync, 500);
+</script>
+</body>
+</html>

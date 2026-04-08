@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🎤 Karaoke Controller</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --yellow: #f9e94e;
+    --bg: #0d0d0d;
+    --surface: #1a1a1a;
+    --surface2: #222;
+    --border: #2a2a2a;
+    --text: #f0f0f0;
+    --muted: #777;
+    --dim: #444;
+    --red: #e24b4a;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; padding: 1.5rem; }
+  h1 { font-family: 'Bebas Neue', sans-serif; font-size: 36px; letter-spacing: 3px; color: var(--yellow); margin-bottom: 0.15rem; }
+  .subtitle { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 1.5rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; }
+  .card-title { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); font-weight: 500; margin-bottom: 1rem; }
+  .now-song { font-family: 'Bebas Neue', sans-serif; font-size: 30px; letter-spacing: 1px; color: #fff; line-height: 1.1; }
+  .now-singer { font-size: 14px; color: var(--muted); margin-top: 4px; margin-bottom: 1rem; }
+  .now-singer span { color: var(--yellow); font-weight: 500; }
+  .now-empty { font-size: 14px; color: var(--dim); font-style: italic; margin-bottom: 1rem; }
+  .skip-btn { background: #2a0d0d; border: 1px solid #5a1a1a; color: #e88; border-radius: 8px; padding: 10px 0; width: 100%; font-family: 'Bebas Neue', sans-serif; font-size: 17px; letter-spacing: 1px; cursor: pointer; transition: background 0.15s; }
+  .skip-btn:hover { background: #3a1010; }
+  .skip-btn:disabled { opacity: 0.3; cursor: default; }
+  .add-form { display: flex; flex-direction: column; gap: 8px; }
+  .input-row { display: flex; gap: 6px; }
+  .input-row input { flex: 1; min-width: 0; }
+  .add-form input { background: #111; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14px; color: var(--text); font-family: 'DM Sans', sans-serif; outline: none; transition: border-color 0.2s; width: 100%; }
+  .add-form input::placeholder { color: #555; }
+  .add-form input:focus { border-color: var(--yellow); }
+  .search-yt-btn { background: #1a1200; border: 1px solid #3a2a00; color: #c8a; border-radius: 8px; padding: 10px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; font-family: 'DM Sans', sans-serif; transition: background 0.15s; flex-shrink: 0; }
+  .search-yt-btn:hover { background: #2a1e00; }
+  .add-btn { background: var(--yellow); color: #0d0d0d; border: none; border-radius: 8px; padding: 11px 0; font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: 1px; cursor: pointer; width: 100%; transition: opacity 0.15s; }
+  .add-btn:hover { opacity: 0.85; }
+  .add-btn:active { transform: scale(0.98); }
+  .url-hint { font-size: 11px; color: #555; line-height: 1.5; }
+  .queue-card { grid-column: 1 / -1; }
+  .queue-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+  .queue-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+  .queue-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.65rem 1rem; display: flex; align-items: center; gap: 10px; animation: slideIn 0.2s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+  .q-num { font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: #3a3a3a; min-width: 22px; text-align: center; line-height: 1; flex-shrink: 0; }
+  .q-num.next { color: var(--yellow); }
+  .q-info { flex: 1; min-width: 0; }
+  .q-song { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q-singer { font-size: 12px; color: #666; margin-top: 1px; }
+  .q-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .play-btn { background: var(--surface); border: 1px solid #333; color: var(--yellow); border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background 0.15s; white-space: nowrap; }
+  .play-btn:hover { background: #252525; }
+  .q-del { background: none; border: none; color: var(--dim); font-size: 16px; cursor: pointer; padding: 4px 6px; border-radius: 6px; transition: color 0.2s, background 0.2s; line-height: 1; }
+  .q-del:hover { color: var(--red); background: #2a1a1a; }
+  .empty-queue { text-align: center; padding: 2rem 1rem; color: #333; font-size: 13px; }
+  .display-link-card { grid-column: 1 / -1; background: #0f1a0f; border-color: #1a3a1a; }
+  .display-link-inner { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .display-link-text { flex: 1; min-width: 180px; }
+  .display-link-text p { font-size: 13px; color: #8a8; margin-top: 4px; }
+  .open-display-btn { background: #2a4a2a; border: 1px solid #3a6a3a; color: #8f8; border-radius: 8px; padding: 10px 20px; font-family: 'Bebas Neue', sans-serif; font-size: 16px; letter-spacing: 1px; cursor: pointer; transition: background 0.15s; white-space: nowrap; text-decoration: none; display: inline-block; }
+  .open-display-btn:hover { background: #354a35; }
+  .clear-btn { background: none; border: 1px solid var(--border); color: var(--dim); border-radius: 6px; padding: 4px 10px; font-size: 11px; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+  .clear-btn:hover { border-color: var(--red); color: var(--red); }
+  .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: var(--yellow); color: #0d0d0d; font-family: 'Bebas Neue', sans-serif; font-size: 15px; letter-spacing: 1px; padding: 10px 20px; border-radius: 8px; opacity: 0; transform: translateY(10px); transition: opacity 0.25s, transform 0.25s; pointer-events: none; z-index: 999; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #3a3a3a; display: inline-block; margin-right: 6px; transition: background 0.3s; }
+  .status-dot.live { background: #4caf50; box-shadow: 0 0 6px #4caf5088; }
+</style>
+</head>
+<body>
+
+<h1>🎛️ Karaoke Controller</h1>
+<div class="subtitle">Host controls — open display.html on the TV</div>
+
+<div class="grid">
+
+  <div class="card display-link-card">
+    <div class="display-link-inner">
+      <div class="display-link-text">
+        <div class="card-title"><span class="status-dot" id="status-dot"></span>TV Display</div>
+        <p>Open <strong>display.html</strong> in another window or on the TV. It updates automatically.</p>
+      </div>
+      <a class="open-display-btn" href="display.html" target="_blank">Open Display →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Now Playing</div>
+    <div id="np-song" class="now-empty">Nothing playing yet</div>
+    <div id="np-singer" class="now-singer" style="display:none;"></div>
+    <button class="skip-btn" id="skip-btn" onclick="skipSong()" disabled>⏭ Skip to Next Song</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Add to Queue</div>
+    <div class="add-form">
+      <div class="input-row">
+        <input id="input-song" type="text" placeholder="Song title (to search)" />
+        <button class="search-yt-btn" onclick="searchYT()">🔍 Find on YouTube</button>
+      </div>
+      <input id="input-url" type="text" placeholder="Paste YouTube URL here" />
+      <input id="input-singer" type="text" placeholder="Singer's name" />
+      <button class="add-btn" onclick="addToQueue()">+ Add to Queue</button>
+      <div class="url-hint">1. Type the song name and click 🔍 to find it on YouTube.<br>2. Copy the URL from YouTube and paste it above.<br>3. Enter the singer's name and add to queue.</div>
+    </div>
+  </div>
+
+  <div class="card queue-card">
+    <div class="queue-header">
+      <div class="card-title" style="margin-bottom:0;">Queue</div>
+      <button class="clear-btn" onclick="clearQueue()">Clear all</button>
+    </div>
+    <div class="queue-list" id="queue-list"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const QUEUE_KEY = 'karaoke-queue-v3';
+  const NOW_KEY   = 'karaoke-now-v3';
+  const PING_KEY  = 'karaoke-ping-v3';
+
+  let queue = [];
+  let nowPlaying = null;
+
+  function save() {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+    localStorage.setItem(NOW_KEY, JSON.stringify(nowPlaying));
+    localStorage.setItem(PING_KEY, Date.now().toString());
+  }
+
+  function load() {
+    try { queue = JSON.parse(localStorage.getItem(QUEUE_KEY)) || []; } catch(e) { queue = []; }
+    try { nowPlaying = JSON.parse(localStorage.getItem(NOW_KEY)); } catch(e) { nowPlaying = null; }
+    renderAll();
+  }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  function extractVideoId(url) {
+    const m = url.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);
+    return m ? m[1] : null;
+  }
+
+  function searchYT() {
+    const song = document.getElementById('input-song').value.trim();
+    const query = (song || 'karaoke') + ' karaoke';
+    window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(query), '_blank');
+  }
+
+  function addToQueue() {
+    const songInput   = document.getElementById('input-song');
+    const urlInput    = document.getElementById('input-url');
+    const singerInput = document.getElementById('input-singer');
+    const songName = songInput.value.trim();
+    const urlRaw   = urlInput.value.trim();
+    const singer   = singerInput.value.trim();
+
+    if (!urlRaw) { toast('Paste a YouTube URL first'); urlInput.focus(); return; }
+    if (!singer)  { toast("Enter the singer's name"); singerInput.focus(); return; }
+
+    const videoId = extractVideoId(urlRaw);
+    if (!videoId) { toast('Not a valid YouTube URL'); urlInput.focus(); return; }
+
+    const displayName = songName || 'YouTube Song';
+    const item = { song: displayName, singer, videoId, id: Date.now() };
+
+    if (!nowPlaying) {
+      nowPlaying = item;
+    } else {
+      queue.push(item);
+      toast(singer + ' added to queue!');
+    }
+
+    save();
+    renderAll();
+    songInput.value = '';
+    urlInput.value = '';
+    singerInput.value = '';
+    songInput.focus();
+  }
+
+  function skipSong() {
+    nowPlaying = queue.length > 0 ? queue.shift() : null;
+    save();
+    renderAll();
+  }
+
+  function playNow(id) {
+    const item = queue.find(q => q.id === id);
+    if (!item) return;
+    if (nowPlaying) queue.push(nowPlaying);
+    queue = queue.filter(q => q.id !== id);
+    nowPlaying = item;
+    save();
+    renderAll();
+  }
+
+  function removeFromQueue(id) {
+    queue = queue.filter(q => q.id !== id);
+    save();
+    renderAll();
+  }
+
+  function clearQueue() {
+    if (!confirm('Clear the entire queue?')) return;
+    queue = [];
+    save();
+    renderAll();
+  }
+
+  function renderAll() {
+    const npSong   = document.getElementById('np-song');
+    const npSinger = document.getElementById('np-singer');
+    const skipBtn  = document.getElementById('skip-btn');
+
+    if (nowPlaying) {
+      npSong.className = 'now-song';
+      npSong.textContent = nowPlaying.song;
+      npSinger.style.display = 'block';
+      npSinger.innerHTML = 'Sung by <span>' + nowPlaying.singer + '</span>';
+      skipBtn.disabled = false;
+    } else {
+      npSong.className = 'now-empty';
+      npSong.textContent = 'Nothing playing yet';
+      npSinger.style.display = 'none';
+      skipBtn.disabled = true;
+    }
+
+    const list = document.getElementById('queue-list');
+    if (queue.length === 0) {
+      list.innerHTML = '<div class="empty-queue">Queue is empty</div>';
+      return;
+    }
+    list.innerHTML = queue.map((item, i) => `
+      <div class="queue-item">
+        <div class="q-num ${i === 0 ? 'next' : ''}">${i + 1}</div>
+        <div class="q-info">
+          <div class="q-song">${item.song}</div>
+          <div class="q-singer">${item.singer}</div>
+        </div>
+        <div class="q-actions">
+          <button class="play-btn" onclick="playNow(${item.id})">▶ Play now</button>
+          <button class="q-del" onclick="removeFromQueue(${item.id})" title="Remove">✕</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('input-song').addEventListener('keydown', e => { if (e.key === 'Enter') searchYT(); });
+  document.getElementById('input-url').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('input-singer').focus(); });
+  document.getElementById('input-singer').addEventListener('keydown', e => { if (e.key === 'Enter') addToQueue(); });
+
+  setInterval(() => {
+    const hb = localStorage.getItem('karaoke-display-hb');
+    const dot = document.getElementById('status-dot');
+    if (hb && Date.now() - parseInt(hb) < 4000) dot.classList.add('live');
+    else dot.classList.remove('live');
+  }, 1000);
+
+  load();
+</script>
+</body>
+</html>
